@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>52! — every deck order</title>
+<style>
+  /* ---- base ---- */
+  * {
+    box-sizing: border-box;
+  }
+  html,
+  body {
+    margin: 0;
+    height: 100%;
+    background: #0e0f0e;
+    color: #bbb;
+    font-family: ui-monospace, Menlo, monospace;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    background: #262826;
+    color: #ddd;
+    border: 1px solid #444;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #303330;
+    border-color: #555;
+  }
+  kbd {
+    font:
+      10px ui-monospace,
+      Menlo,
+      monospace;
+    color: #888;
+    border: 1px solid #4a4a4a;
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    padding: 0 4px;
+  }
+
+  /* ---- header ---- */
+  #bar {
+    flex: none;
+    padding: 10px 14px;
+    background: linear-gradient(180deg, #1a1c1a, #141514);
+    border-bottom: 1px solid #2a2a2a;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  #bar b {
+    color: #eee;
+    font-weight: 600;
+  }
+
+  /* toolbar */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin-bottom: 10px;
+  }
+  .controls .sep {
+    width: 1px;
+    height: 24px;
+    margin: 0 4px;
+    background: #333;
+  }
+  .controls .grow {
+    flex: 1;
+  }
+  .nav {
+    display: inline-flex;
+  }
+  .nav button:first-child {
+    border-radius: 6px 0 0 6px;
+  }
+  .nav button:last-child {
+    border-radius: 0 6px 6px 0;
+    border-left: none;
+  }
+  #live.on {
+    background: #1f4d2a;
+    border-color: #2e7d42;
+    color: #b9f6ca;
+  }
+  #jumpForm {
+    display: inline-flex;
+  }
+  #jumpForm button {
+    border-radius: 0 6px 6px 0;
+  }
+  #jump {
+    width: 190px;
+    padding: 6px 10px;
+    background: #111;
+    color: #eee;
+    border: 1px solid #444;
+    border-right: none;
+    border-radius: 6px 0 0 6px;
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+  }
+  #jump:focus {
+    border-color: #4a90d9;
+  }
+  #jump.bad {
+    border-color: #e53935;
+    background: #2a1111;
+  }
+  .speed {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .speed input {
+    width: 100px;
+    vertical-align: middle;
+  }
+  #speedLabel {
+    min-width: 72px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  #mini {
+    display: none;
+    color: #aaa;
+    font-size: 13px;
+  }
+
+  /* headline and stat tiles */
+  .hero {
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: #999;
+  }
+  .hero .big {
+    font-size: 15px;
+    color: #ffd600;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    word-break: break-all;
+  }
+  .hero .name {
+    color: #eee;
+    font-weight: 600;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .stat {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    padding: 6px 10px;
+    background: #ffffff08;
+    border: 1px solid #ffffff10;
+    border-radius: 6px;
+  }
+  .stat .emo {
+    font-size: 22px;
+  }
+  .stat label {
+    display: block;
+    color: #888;
+    font-size: 11px;
+  }
+  .stat .val {
+    display: block;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stat small {
+    display: block;
+    color: #777;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* progress */
+  .prog {
+    color: #999;
+  }
+  .track {
+    height: 6px;
+    margin: 4px 0 2px;
+    background: #2a2a2a;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .fill {
+    width: 0;
+    height: 100%;
+    background: #4a90d9;
+  }
+  .prog-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    color: #888;
+  }
+  .z {
+    color: #555;
+    letter-spacing: -0.04em;
+  } /* dimmed leading zeros in tiny percentages */
+
+  /* "Did you know?" fact cards */
+  #facts {
+    margin-top: 8px;
+  }
+  #facts summary {
+    color: #ccc;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    max-height: 45vh;
+    margin-top: 8px;
+    overflow-y: auto;
+  }
+  .card {
+    padding: 12px 16px;
+    background: #ffffff08;
+    border: 1px solid #ffffff10;
+    border-radius: 8px;
+    color: #bbb;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .card .emo {
+    float: left;
+    margin: 0 12px 4px 0;
+    font-size: 30px;
+    line-height: 1.2;
+  }
+  .card b {
+    color: #fff;
+  }
+  .card .show {
+    margin-top: 6px;
+    padding: 3px 10px;
+    font-size: 12px;
+  }
+
+  /* focus mode: toolbar only */
+  body.focus .hero,
+  body.focus .stats,
+  body.focus .prog,
+  body.focus #facts {
+    display: none;
+  }
+  body.focus #mini {
+    display: inline;
+  }
+  body.focus .controls {
+    margin-bottom: 0;
+  }
+
+  /* ---- banner shown after a jump ---- */
+  #banner {
+    flex: none;
+    display: none;
+    gap: 14px;
+    align-items: center;
+    padding: 8px 14px;
+    background: #2a2610;
+    border-bottom: 1px solid #5a4d10;
+    color: #ddd;
+    font-size: 13px;
+  }
+  #banner.show {
+    display: flex;
+  }
+  #banner .info {
+    flex: 1;
+    min-width: 0;
+  }
+  #banner .num {
+    color: #ffd600;
+    font-weight: 700;
+    word-break: break-all;
+  }
+  #banner .sub {
+    color: #aaa;
+    font-size: 12px;
+  }
+
+  /* ---- card area: a sticky canvas inside a tall spacer, so the native scrollbar works ---- */
+  #wrap {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-anchor: none;
+    scrollbar-gutter: stable;
+  }
+  #spacer {
+    position: relative;
+  }
+  canvas {
+    position: sticky;
+    top: 0;
+    display: block;
+    width: 100%;
+  }
+
+  /* ---- row popup; colours come from the current card style via CSS variables ---- */
+  #modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: #000b;
+  }
+  #modal.show {
+    display: flex;
+  }
+  #modal .box {
+    width: 100%;
+    max-width: 1100px;
+    max-height: 100%;
+    padding: 16px 20px;
+    overflow: auto;
+    background: #161816;
+    border: 1px solid #333;
+    border-radius: 10px;
+    box-shadow: 0 20px 60px #000;
+  }
+  #modal .head {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin-bottom: 12px;
+  }
+  #modal .title {
+    flex: 1;
+    min-width: 0;
+    color: #ddd;
+    font-size: 14px;
+  }
+  #modal .num {
+    color: #ffd600;
+    font-weight: 700;
+    word-break: break-all;
+  }
+  #modal .sub {
+    color: #888;
+    font-size: 12px;
+  }
+  #modal .deck {
+    display: grid;
+    gap: 10px;
+  }
+  #modal .grp {
+    display: grid;
+    grid-template-columns: repeat(13, 1fr);
+    gap: 5px;
+    padding: 8px;
+    background: var(--box);
+    border: 1px solid var(--boxLine);
+    border-radius: 8px;
+  }
+  #modal .pc {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 5 / 7;
+    background: var(--face);
+    border: 2px solid transparent;
+    border-radius: 6px;
+    font:
+      600 clamp(11px, 1.6vw, 20px) -apple-system,
+      "Segoe UI",
+      sans-serif;
+    line-height: 1.1;
+  }
+  #modal .pc .s {
+    font-size: 1.5em;
+  }
+  #modal .pc.hi {
+    background: var(--hiFace);
+    border-color: var(--hiBorder);
+  }
+  #modal .foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 12px;
+  }
+  #modal .foot .grow {
+    flex: 1;
+  }
+  #copied {
+    color: #8fd19e;
+    font-size: 12px;
+  }
+
+  /* ---- narrower screens (last, so they override the rules above) ---- */
+  /* shortcut hints only when there's room; they're always in the tooltips */
+  @media (max-width: 1599px) {
+    .controls kbd {
+      display: none;
+    }
+  }
+  @media (max-width: 1199px) {
+    .controls .lbl {
+      display: none;
+    }
+    #jump {
+      width: 150px;
+    }
+    #mini {
+      display: none !important;
+    }
+  }
+  @media (max-width: 1000px) {
+    .cards {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+  @media (max-width: 650px) {
+    .cards {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="bar">
+  <div class="controls">
+    <button id="toggle" title="Pause / play (Space)">⏸<span class="lbl"> Pause</span> <kbd>Space</kbd></button>
+    <span class="nav">
+      <button id="first" title="Jump to row #1 (Home)">⏮<span class="lbl"> First</span> <kbd>Home</kbd></button>
+      <button id="live" title="Follow the newest rows (End / Esc)">⏭ Live <kbd>End</kbd></button>
+    </span>
+    <span class="sep"></span>
+    <form id="jumpForm" title="Jump to any of the 52! orders">
+      <input id="jump" placeholder="🎯 Jump to row # / 1e40" autocomplete="off" spellcheck="false">
+      <button type="submit" title="Jump (press / to type)">Go <kbd>/</kbd></button>
+    </form>
+    <button id="random" title="Jump to a random order out of all 52! (R)">🎲<span class="lbl"> Random</span> <kbd>R</kbd></button>
+    <span class="sep"></span>
+    <span class="speed" title="Speed (← / → or - / +)"><input id="speed" type="range" min="0" max="8" value="3"> <b id="speedLabel"></b></span>
+    <span class="grow"></span>
+    <span id="mini"></span>
+    <button id="themeBtn" title="Card style (T)">🎨<span class="lbl" id="themeName"></span> <kbd>T</kbd></button>
+    <button id="focusBtn" title="Hide the stats and give the cards the whole screen (F)">⛶<span class="lbl"> Focus</span> <kbd>F</kbd></button>
+  </div>
+
+  <div class="hero">
+    🃏 <b>52!</b> = <span class="big" id="full"></span><br>
+    That's <span class="name" id="totalName"></span> ways to order one deck — every well-shuffled deck has almost certainly never existed before.
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="emo">🔀</span><div><label>Orders shown so far</label><span class="val" id="count">0</span><small id="countName">&nbsp;</small></div></div>
+    <div class="stat"><span class="emo">⚡</span><div><label>Speed</label><span class="val" id="rate">0</span><small>new orders every second</small></div></div>
+    <div class="stat"><span class="emo">⏳</span><div><label>Time left at this speed</label><span class="val" id="eta">–</span><small id="etaSci">&nbsp;</small></div></div>
+    <div class="stat"><span class="emo">🌌</span><div><label>That is…</label><span class="val" id="universes">–</span><small>× the age of the universe (13.8 billion years)</small></div></div>
+  </div>
+
+  <div class="prog">
+    📈 Progress: <b id="pct">0 %</b>
+    <div class="track"><div class="fill" id="linFill"></div></div>
+    <div class="prog-facts">
+      <span>🔭 This bar moves its first pixel in <b id="pixel">–</b></span>
+      <span>☀️ When the Sun burns out (in ~5 billion years) you'd be at <b id="sun">–</b></span>
+    </div>
+  </div>
+
+  <details id="facts">
+    <summary>💡 Did you know?</summary>
+    <div class="cards">
+      <div class="card"><span class="emo">🌍</span>52! is about <b id="f-earth"></b> times the number of atoms in the entire Earth (~1.33 × 10⁵⁰).
+        Only the whole observable universe, with ~10⁸⁰ atoms, is in a bigger league.</div>
+      <div class="card"><span class="emo">🧑‍🤝‍🧑</span>If all <b>8 billion</b> people alive today had shuffled a deck once every second since the Big Bang,
+        that's <b id="f-hum-n"></b> shuffles — just <b id="f-hum-p"></b> of all possible orders.</div>
+      <div class="card"><span class="emo">💥</span>The universe is about <b id="f-sec"></b> seconds old.
+        Showing one order per second, you'd need <b id="f-sec-u"></b> universe lifetimes to see them all.</div>
+      <div class="card"><span class="emo">💻</span>If all ~<b>2 billion</b> computers on Earth ran this page at your current speed,
+        they'd finish in <b id="f-comp">–</b> — that's <b id="f-comp-u">–</b> × the age of the universe.</div>
+      <div class="card"><span class="emo">🚶</span>Start a timer for 52! seconds. Stand on the equator and take <b>one step every billion years</b>.
+        Each time you've walked around the whole Earth, take <b>one drop</b> out of the Pacific Ocean.
+        When the ocean is empty, lay down <b>one sheet of paper</b> and refill it.
+        When your stack of paper reaches the Sun… the timer has barely started: you'd have to do it all again about <b id="f-walk"></b> times.</div>
+      <div class="card"><span class="emo">🔚</span>The very last order, <b>#52!</b>, is almost the same as the very first one:
+        just the first two cards swapped (<b>2♠ A♠</b> 3♠ 4♠ …). Everything in between is the long way round.<br>
+        <button class="show" id="showLast">👀 Show me</button></div>
+    </div>
+  </details>
+</div>
+
+<div id="banner">
+  <div class="info">
+    <div><span id="bTitle"></span> <span class="num" id="bNum"></span> <span class="sub">of 52!</span></div>
+    <div class="sub"><span id="bPct"></span> &nbsp;·&nbsp; <span id="bEta"></span></div>
+  </div>
+  <button id="bBack">⏭ Back to live <kbd>Esc</kbd></button>
+</div>
+
+<div id="wrap"><div id="spacer"><canvas id="cv"></canvas></div></div>
+
+<div id="modal">
+  <div class="box">
+    <div class="head">
+      <div class="title">Order <span class="num" id="mNum"></span> <span class="sub">of 52!</span><br><span class="sub" id="mSub"></span></div>
+      <button id="mClose" title="Close (Esc)">✕</button>
+    </div>
+    <div class="deck" id="mDeck"></div>
+    <div class="foot">
+      <button id="mPrev" title="Previous order (←)">◀ Previous</button>
+      <button id="mNext" title="Next order (→)">Next ▶</button>
+      <span class="sub">yellow = moved since the previous order</span>
+      <span class="grow"></span>
+      <span id="copied"></span>
+      <button id="mCards" title="Copy the cards as text">📋 Copy cards</button>
+      <button id="mLink" title="Copy a link that opens exactly this order">🔗 Copy link</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// Constants
+// =====================================================================
+const N = 52;
+const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const SUITS = ['♠', '♥', '♦', '♣'];
+const cardText = c => RANKS[c % 13] + SUITS[(c / 13) | 0]; // card ids 0..51: A♠..K♠, A♥..K♥, …
+
+let TOTAL = 1n; // 52!, exact
+for (let i = 2n; i <= BigInt(N); i++) TOTAL *= i;
+const TOTAL_NUM = Number(TOTAL); // approximate, for ratios and percentages
+
+// Rows per frame for each speed step; Infinity = as many as fit in the frame budget
+const SPEEDS = [1, 2, 5, 15, 50, 250, 1000, 10000, Infinity];
+const SPEED_NAMES = ['🐌 crawl', '🐢 slow', '🚶 walk', '🏃 run', '🚲 bike', '🚗 car', '✈️ jet', '🚀 rocket', '⚡ warp'];
+const FRAME_BUDGET_MS = 10;
+const MAX_SCROLL_PX = 8e6; // browsers cap element height; beyond this the scrollbar is scaled
+
+// Layout in CSS pixels
+const PAD = 12,
+  GROUP_GAP = 16,
+  CELL_GAP = 2,
+  ROW_GAP = 10,
+  BOX_PAD = 4;
+const NUM_W = 92; // row-number column, fits "#9,007,199,254" at 10px
+const TRAIL = 6; // a moved card stays highlighted for this many rows, fading out
+
+// Time and scale references for the stats and fun facts
+const YEAR = 31557600,
+  UNIVERSE_YEARS = 13.8e9,
+  UNIVERSE_SEC = 4.355e17,
+  SUN_YEARS = 5e9;
+const COMPUTERS = 2e9;
+
+// =====================================================================
+// State
+// =====================================================================
+let count = 0; // rows produced so far (a Number is exact up to 2^53)
+let done = false;
+let running = true;
+let rate = 0,
+  lastRateT = performance.now(),
+  lastRateCount = 0; // smoothed rows/second
+let lastStatsT = 0;
+
+let follow = true; // stick to the newest rows
+let viewPos = 0; // top visible row (fractional); the source of truth for scrolling
+let dirty = true; // canvas needs a redraw
+let lastSetScroll = -1;
+let drag = null; // {range, maxPos} frozen while the mouse is held on the scroll area
+let explore = null; // {top: BigInt, frac} while viewing rows the live run hasn't reached
+let mark = null; // BigInt row (0-based) framed in yellow after a jump
+let modalRow = null; // BigInt row shown in the popup, or null
+let layout = null; // what's on screen ({base, y0, n}), to turn a click into a row
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'),
+  wrap = $('wrap'),
+  spacer = $('spacer'),
+  speedEl = $('speed');
+const ctx = cv.getContext('2d');
+let dpr = 1,
+  W = 0,
+  H = 0,
+  cellW = 0,
+  cellH = 0,
+  rowH = 0,
+  sprites = null;
+
+// =====================================================================
+// Permutation engine: Steinhaus–Johnson–Trotter, starting from A♠…K♣.
+// Every next order differs from the previous one by a single swap of neighbours.
+// =====================================================================
+const perm = new Uint8Array(N).map((_, i) => i); // perm[position] = card
+const pos = new Uint8Array(N).map((_, i) => i); // pos[card] = position
+const dir = new Int8Array(N).fill(-1); // direction each card is moving
+
+// Advance to the next order. Returns the left index of the swapped pair, or -1 when done.
+function step() {
+  for (let v = N - 1; v >= 0; v--) {
+    const i = pos[v],
+      j = i + dir[v];
+    if (j < 0 || j >= N || perm[j] > v) continue; // v is not mobile
+    const w = perm[j];
+    perm[i] = w;
+    perm[j] = v;
+    pos[w] = i;
+    pos[v] = j;
+    for (let u = v + 1; u < N; u++) dir[u] = -dir[u];
+    return i < j ? i : j;
+  }
+  return -1;
+}
+
+// Rebuild the deck order at any row directly from its index (Trotter–Johnson unranking),
+// so every row back to #1 can be shown without storing history. Exact while r < 2^53.
+const unrankTmp = new Float64Array(N + 1);
+function unrank(r, out) {
+  unrankTmp[N] = r;
+  for (let j = N; j > 1; j--) unrankTmp[j - 1] = Math.floor(unrankTmp[j] / j);
+  out[0] = 0;
+  let r2 = 0;
+  for (let j = 2; j <= N; j++) {
+    const r1 = unrankTmp[j],
+      k = r1 - j * r2;
+    const p = r2 % 2 === 0 ? j - 1 - k : k;
+    for (let i = j - 2; i >= p; i--) out[i + 1] = out[i];
+    out[p] = j - 1;
+    r2 = r1;
+  }
+  return out;
+}
+
+// Same with BigInt, for rows anywhere in 0 .. 52!-1 (slower, used for jumps and the popup)
+const BIG_J = Array.from({ length: N + 1 }, (_, j) => BigInt(j));
+const bigTmp = new Array(N + 1);
+function unrankBig(r, out) {
+  bigTmp[N] = r;
+  for (let j = N; j > 1; j--) bigTmp[j - 1] = bigTmp[j] / BIG_J[j];
+  out[0] = 0;
+  let r2 = 0n;
+  for (let j = 2; j <= N; j++) {
+    const r1 = bigTmp[j],
+      k = Number(r1 - BIG_J[j] * r2);
+    const p = (r2 & 1n) === 0n ? j - 1 - k : k;
+    for (let i = j - 2; i >= p; i--) out[i + 1] = out[i];
+    out[p] = j - 1;
+    r2 = r1;
+  }
+  return out;
+}
+
+// =====================================================================
+// Card styles and sprites
+// =====================================================================
+// Colours are #rrggbbaa so the trail can fade between them.
+const THEMES = {
+  classic: {
+    name: 'Classic',
+    page: '#0e0f0e',
+    box: '#1a2a1a',
+    boxLine: '#2c4a2c',
+    label: '#555555',
+    face: '#f4f1e8ff',
+    hiFace: '#fff8c4ff',
+    hiBorder: '#ffd600ff',
+    suit: ['#111111', '#c62828', '#c62828', '#111111'],
+  },
+  felt: {
+    name: 'Casino felt',
+    page: '#0a2a16',
+    box: '#0f4d27',
+    boxLine: '#1d6b3a',
+    label: '#5f9a72',
+    face: '#fffdf6ff',
+    hiFace: '#ffe7a3ff',
+    hiBorder: '#ffb300ff',
+    suit: ['#111111', '#c62828', '#c62828', '#111111'],
+  },
+  four: {
+    name: '4-colour',
+    page: '#0e0f0e',
+    box: '#1a2a1a',
+    boxLine: '#2c4a2c',
+    label: '#555555',
+    face: '#f4f1e8ff',
+    hiFace: '#fff8c4ff',
+    hiBorder: '#ffd600ff',
+    suit: ['#111111', '#d32f2f', '#1565c0', '#2e7d32'],
+  },
+  minimal: {
+    name: 'Minimal',
+    page: '#0e0f0e',
+    box: '#141414',
+    boxLine: '#1f1f1f',
+    label: '#555555',
+    face: '#00000000',
+    hiFace: '#ffd60033',
+    hiBorder: '#ffd600ff',
+    suit: ['#e8e8e8', '#ff5252', '#ff5252', '#e8e8e8'],
+  },
+};
+const THEME_KEYS = Object.keys(THEMES);
+let themeKey = THEMES[localStorage.getItem('52-theme')] ? localStorage.getItem('52-theme') : 'classic';
+let theme = THEMES[themeKey];
+
+const hexToRgba = c => [1, 3, 5, 7].map(i => parseInt(c.slice(i, i + 2) || 'ff', 16));
+function mix(a, b, t) {
+  const x = hexToRgba(a),
+    y = hexToRgba(b);
+  const rgb = [0, 1, 2].map(i => Math.round(x[i] + (y[i] - x[i]) * t));
+  return `rgba(${rgb},${((x[3] + (y[3] - x[3]) * t) / 255).toFixed(3)})`;
+}
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+// Pre-render every card in TRAIL + 1 styles (0 = normal, 1 = just moved … TRAIL = almost faded),
+// so drawing a row is just 52 drawImage calls.
+function buildSprites() {
+  const sw = Math.ceil(cellW * dpr),
+    sh = Math.ceil(cellH * dpr),
+    b = 1.5 * dpr;
+  sprites = document.createElement('canvas');
+  sprites.width = sw * N;
+  sprites.height = sh * (TRAIL + 1);
+  const s = sprites.getContext('2d');
+  const font = Math.max(8, Math.min(cellW * 0.52, cellH * 0.42)) * dpr;
+  s.textAlign = 'center';
+  s.textBaseline = 'middle';
+  s.font = `600 ${font}px -apple-system, "Segoe UI", sans-serif`;
+  for (let style = 0; style <= TRAIL; style++) {
+    const t = style ? 1 - (style - 1) / TRAIL : 0;
+    const border = mix(theme.hiBorder.slice(0, 7) + '00', theme.hiBorder, t);
+    const face = mix(theme.face, theme.hiFace, t);
+    for (let c = 0; c < N; c++) {
+      const x = c * sw,
+        y = style * sh;
+      s.fillStyle = border;
+      roundRect(s, x, y, sw, sh, 4 * dpr);
+      s.fill();
+      // cut the face out of the border, so a see-through face isn't tinted by it
+      s.save();
+      roundRect(s, x + b, y + b, sw - 2 * b, sh - 2 * b, 3 * dpr);
+      s.clip();
+      s.clearRect(x, y, sw, sh);
+      s.restore();
+      s.fillStyle = face;
+      roundRect(s, x + b, y + b, sw - 2 * b, sh - 2 * b, 3 * dpr);
+      s.fill();
+      s.fillStyle = theme.suit[(c / 13) | 0];
+      s.fillText(RANKS[c % 13], x + sw / 2, y + sh * 0.32, sw - 2);
+      s.fillText(SUITS[(c / 13) | 0], x + sw / 2, y + sh * 0.72, sw - 2);
+    }
+  }
+}
+
+function applyTheme() {
+  theme = THEMES[themeKey];
+  localStorage.setItem('52-theme', themeKey);
+  $('themeName').textContent = ' ' + theme.name;
+  wrap.style.background = theme.page;
+  for (const k of ['box', 'boxLine', 'face', 'hiFace', 'hiBorder']) document.body.style.setProperty('--' + k, theme[k]);
+  if (cellW > 0) buildSprites();
+  if (modalRow !== null) renderModal();
+  dirty = true;
+}
+
+// =====================================================================
+// Layout and scrolling
+// =====================================================================
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = wrap.clientWidth;
+  H = wrap.clientHeight;
+  if (!W || !H) return;
+  cv.style.height = H + 'px';
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  cellW = (W - 2 * PAD - NUM_W - 4 * GROUP_GAP - (N - 4) * CELL_GAP) / N;
+  cellH = Math.max(20, Math.min(34, cellW * 1.4));
+  rowH = cellH + ROW_GAP;
+  buildSprites();
+  syncScroll(); // re-fit the spacer and scroll position now, keeping Live / the current row
+  dirty = true;
+}
+
+const visibleRows = () => Math.max(1, Math.floor((H - 6) / rowH));
+const maxViewPos = () => Math.max(0, count - visibleRows());
+// Scrollable pixels: one per pixel of rows until the cap, then the scrollbar is scaled
+const scrollRange = () => Math.min(maxViewPos() * rowH, MAX_SCROLL_PX);
+const exploreMaxTop = () => {
+  const m = TOTAL - BigInt(visibleRows());
+  return m > 0n ? m : 0n;
+};
+
+// The canvas is sticky inside a tall spacer, so the native scrollbar spans every row since #1.
+// viewPos is the source of truth; scrollTop is derived from it.
+function syncScroll() {
+  if (explore) {
+    // far-away rows: no scrollbar, the wheel moves through them
+    if (spacer.offsetHeight !== H) spacer.style.height = H + 'px';
+    if (wrap.scrollTop) {
+      wrap.scrollTop = 0;
+      lastSetScroll = 0;
+    }
+    return;
+  }
+  if (drag) {
+    if (follow) viewPos = maxViewPos();
+    return; // don't fight the user while the scrollbar is held
+  }
+  const range = scrollRange(),
+    maxPos = maxViewPos();
+  const h = Math.round(range + H);
+  if (spacer.offsetHeight !== h) spacer.style.height = h + 'px';
+  viewPos = follow ? maxPos : Math.max(0, Math.min(viewPos, maxPos));
+  const target = maxPos ? (viewPos / maxPos) * range : 0;
+  if (Math.abs(wrap.scrollTop - target) >= 1) {
+    wrap.scrollTop = target;
+    lastSetScroll = wrap.scrollTop;
+  }
+}
+
+// =====================================================================
+// Drawing
+// =====================================================================
+const shortLabel = s => '#' + (s.length > 13 ? '…' + s.slice(-11) : s);
+const rowA = new Uint8Array(N),
+  rowB = new Uint8Array(N);
+const ages = new Uint8Array(N); // rows since the card at each position moved (0 = not recently)
+
+function age(prev, cur) {
+  for (let k = 0; k < N; k++) {
+    if (cur[k] !== prev[k]) ages[k] = 1;
+    else if (ages[k]) ages[k] = ages[k] >= TRAIL ? 0 : ages[k] + 1;
+  }
+}
+
+function draw() {
+  if (!sprites) return;
+  syncScroll();
+  const vis = visibleRows();
+  let n,
+    subY,
+    rowAt,
+    labelOf,
+    base,
+    before,
+    markIdx = -1;
+  if (explore) {
+    const top = explore.top,
+      remain = TOTAL - top;
+    n = remain < BigInt(vis + 1) ? Number(remain) : vis + 1;
+    subY = explore.frac * rowH;
+    rowAt = (i, out) => unrankBig(top + BigInt(i), out);
+    labelOf = i => shortLabel((top + BigInt(i) + 1n).toLocaleString('en-US'));
+    if (mark !== null && mark >= top && mark < top + BigInt(n)) markIdx = Number(mark - top);
+    before = top > BigInt(TRAIL) ? TRAIL : Number(top);
+    base = top;
+  } else {
+    const vt = Math.floor(viewPos);
+    n = Math.max(0, Math.min(count - vt, vis + 1));
+    subY = (viewPos - vt) * rowH;
+    rowAt = (i, out) => unrank(vt + i, out);
+    labelOf = i => '#' + (vt + i + 1).toLocaleString();
+    if (mark !== null && mark < BigInt(count)) markIdx = Number(mark) - vt;
+    before = Math.min(vt, TRAIL);
+    base = BigInt(vt);
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = theme.page;
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.font = '10px ui-monospace, Menlo, monospace';
+
+  const sw = Math.ceil(cellW * dpr),
+    sh = Math.ceil(cellH * dpr);
+  const boxW = 13 * cellW + 12 * CELL_GAP;
+  const y0 = BOX_PAD + 2 - subY;
+  layout = { base, y0, n };
+
+  // Replay a few rows above the screen so the trail is already there at the top
+  let prev = rowA,
+    cur = rowB;
+  ages.fill(0);
+  if (before) {
+    rowAt(-before, prev);
+    for (let i = -before + 1; i < 0; i++) {
+      rowAt(i, cur);
+      age(prev, cur);
+      [prev, cur] = [cur, prev];
+    }
+  }
+
+  for (let i = 0, y = y0; i < n; i++, y += rowH) {
+    rowAt(i, cur);
+    if (i > 0 || before) age(prev, cur);
+    ctx.fillStyle = i === markIdx ? '#ffd600' : theme.label;
+    ctx.fillText(labelOf(i), PAD + NUM_W - 8, y + cellH / 2);
+    ctx.fillStyle = theme.box;
+    ctx.strokeStyle = theme.boxLine;
+    ctx.lineWidth = 1;
+    for (let g = 0; g < 4; g++) {
+      const bx = PAD + NUM_W + g * (boxW + GROUP_GAP);
+      roundRect(ctx, bx - BOX_PAD + 0.5, y - BOX_PAD + 0.5, boxW + 2 * BOX_PAD - 1, cellH + 2 * BOX_PAD - 1, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+    let x = PAD + NUM_W;
+    for (let k = 0; k < N; k++) {
+      if (k && k % 13 === 0) x += GROUP_GAP - CELL_GAP;
+      ctx.drawImage(sprites, cur[k] * sw, ages[k] * sh, sw, sh, x, y, cellW, cellH);
+      x += cellW + CELL_GAP;
+    }
+    [prev, cur] = [cur, prev];
+  }
+
+  if (markIdx >= 0 && markIdx < n) {
+    // drawn last so neighbouring rows don't cover it
+    const y = y0 + markIdx * rowH;
+    ctx.strokeStyle = '#ffd600';
+    ctx.lineWidth = 2;
+    roundRect(ctx, PAD - 6, y - BOX_PAD - 2, W - 2 * PAD + 8, cellH + 2 * BOX_PAD + 4, 6);
+    ctx.stroke();
+  }
+  dirty = false;
+}
+
+// =====================================================================
+// Number formatting
+// =====================================================================
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const toSup = n =>
+  String(n)
+    .replace('-', '⁻')
+    .replace(/\d/g, d => SUP[d]);
+// Short-scale names; 52! ≈ 80 unvigintillion is the largest we need
+const NAMES = [
+  '',
+  'thousand',
+  'million',
+  'billion',
+  'trillion',
+  'quadrillion',
+  'quintillion',
+  'sextillion',
+  'septillion',
+  'octillion',
+  'nonillion',
+  'decillion',
+  'undecillion',
+  'duodecillion',
+  'tredecillion',
+  'quattuordecillion',
+  'quindecillion',
+  'sexdecillion',
+  'septendecillion',
+  'octodecillion',
+  'novemdecillion',
+  'vigintillion',
+  'unvigintillion',
+];
+
+// 1.23 × 10⁴⁵
+function sci(x, d = 2) {
+  if (!(x > 0)) return '0';
+  let e = Math.floor(Math.log10(x)),
+    m = x / 10 ** e;
+  if (+m.toFixed(d) >= 10) {
+    m /= 10;
+    e++;
+  }
+  return `${m.toFixed(d)} × 10${toSup(e)}`;
+}
+
+// 80.7 unvigintillion
+function named(x) {
+  if (x < 1e6) return Math.round(x).toLocaleString();
+  const g = Math.min(Math.floor(Math.log10(x) / 3), NAMES.length - 1);
+  const v = x / 10 ** (3 * g);
+  return `${v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString()} ${NAMES[g]}`;
+}
+
+function fmtTime(sec) {
+  if (!isFinite(sec)) return '∞';
+  if (sec < 60) return sec.toFixed(1) + ' seconds';
+  if (sec < 3600) return (sec / 60).toFixed(1) + ' minutes';
+  if (sec < 86400) return (sec / 3600).toFixed(1) + ' hours';
+  if (sec < YEAR) return (sec / 86400).toFixed(1) + ' days';
+  return named(sec / YEAR) + ' years';
+}
+
+// Tiny percentages written out in full: 0.000…000208 % (zeros dimmed) instead of 2.08e-56
+function fmtPct(p) {
+  if (!(p > 0)) return '0 %';
+  if (p >= 0.01) return p.toFixed(4) + ' %';
+  let e = Math.floor(Math.log10(p)),
+    digits = Math.round(p / 10 ** (e - 2));
+  if (digits >= 1000) {
+    digits = Math.round(digits / 10);
+    e++;
+  }
+  const zeros = -e - 1;
+  return `0.<span class="z" title="${zeros} zeros">${'0'.repeat(zeros)}</span>${digits} %`;
+}
+
+// Where a row (0-based BigInt) sits among all 52! orders
+function whereText(r) {
+  const p = (Number(r) / TOTAL_NUM) * 100;
+  return '📍 ' + (p >= 99.99 ? p.toFixed(4) + ' %' : fmtPct(p)) + ' of the way through';
+}
+
+// =====================================================================
+// Navigation: live / first / jump, and the #row=N link
+// =====================================================================
+function clearMark() {
+  explore = null;
+  mark = null;
+  $('banner').classList.remove('show');
+  setHash();
+}
+
+function goFirst() {
+  clearMark();
+  follow = false;
+  viewPos = 0;
+  dirty = true;
+}
+
+function goLive() {
+  clearMark();
+  follow = true;
+  dirty = true;
+}
+
+// Show a row (0-based BigInt) framed in yellow, with 2 rows of context above it
+function goTo(r, kind) {
+  mark = r;
+  if (r < BigInt(count)) {
+    explore = null;
+    follow = false;
+    viewPos = Math.max(0, Number(r) - 2);
+  } else {
+    let top = r - 2n;
+    if (top < 0n) top = 0n;
+    const maxTop = exploreMaxTop();
+    if (top > maxTop) top = maxTop;
+    explore = { top, frac: 0 };
+  }
+  const titles = {
+    random: '🎲 Random order',
+    jump: '🎯 Order',
+    link: '🔗 Shared order',
+    last: '🔚 The very last order',
+  };
+  $('bTitle').textContent = titles[kind];
+  $('bNum').textContent = '#' + (r + 1n).toLocaleString('en-US');
+  $('bPct').innerHTML = whereText(r);
+  $('banner').classList.add('show');
+  setHash();
+  lastStatsT = 0; // refresh the banner's ETA right away
+  dirty = true;
+}
+
+// Accepts 1000000, 1,000,000, 1 000 000, 1e40, 1.5e40, 52!
+function parseRow(s) {
+  s = s
+    .trim()
+    .replace(/[\s,_'’]/g, '')
+    .replace(/^#/, '');
+  if (s === '52!') return TOTAL;
+  if (/^\d+$/.test(s)) return BigInt(s);
+  const m = s.match(/^(\d+)(?:\.(\d*))?(?:e|\*10\^|×10\^)\+?(\d+)$/i);
+  if (!m) return null;
+  const digits = m[1] + (m[2] || ''),
+    e = +m[3] - (m[2] || '').length;
+  if (e >= 0) return BigInt(digits) * 10n ** BigInt(e);
+  const cut = digits.length + e;
+  return cut > 0 ? BigInt(digits.slice(0, cut)) : 0n;
+}
+
+function randomRow() {
+  const b = crypto.getRandomValues(new Uint8Array(32)); // 256 bits ≫ 226 bits of 52!, bias is negligible
+  return BigInt('0x' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('')) % TOTAL;
+}
+
+// The URL and the jump box always point at what you're looking at: the open popup, else the marked row.
+// #row=N (1-based) can be shared and opens that exact order.
+function setHash() {
+  const r = modalRow !== null ? modalRow : mark;
+  history.replaceState(null, '', r === null ? location.pathname + location.search : '#row=' + (r + 1n));
+  // Mirror it in the jump box (unless the user is typing there), so it can be read, edited or copied
+  const jump = $('jump');
+  if (document.activeElement !== jump) {
+    jump.value = r === null ? '' : (r + 1n).toLocaleString('en-US');
+    jump.title = jump.value;
+  }
+}
+
+function rowFromHash() {
+  const m = location.hash.match(/^#row=([\d,_]+)$/);
+  const n = m && parseRow(m[1]);
+  return n && n >= 1n && n <= TOTAL ? n - 1n : null;
+}
+
+// =====================================================================
+// Row popup: big readable cards for one order
+// =====================================================================
+const mPrev = new Uint8Array(N),
+  mCur = new Uint8Array(N);
+
+function openModal(r) {
+  modalRow = r;
+  renderModal();
+  $('modal').classList.add('show');
+  setHash();
+}
+
+function closeModal() {
+  modalRow = null;
+  $('modal').classList.remove('show');
+  $('copied').textContent = '';
+  setHash();
+}
+
+function stepModal(d) {
+  const r = modalRow + BigInt(d);
+  if (r < 0n || r >= TOTAL) return;
+  modalRow = r;
+  renderModal();
+  setHash();
+}
+
+function renderModal() {
+  const r = modalRow;
+  unrankBig(r, mCur);
+  if (r > 0n) unrankBig(r - 1n, mPrev);
+  $('mNum').textContent = '#' + (r + 1n).toLocaleString('en-US');
+  $('mSub').innerHTML =
+    whereText(r) + (r === 0n ? ' · the very first order' : r === TOTAL - 1n ? ' · the very last order' : '');
+  let html = '';
+  for (let g = 0; g < 4; g++) {
+    html += '<div class="grp">';
+    for (let k = g * 13; k < g * 13 + 13; k++) {
+      const c = mCur[k],
+        hi = r > 0n && c !== mPrev[k];
+      const color = theme.suit[(c / 13) | 0];
+      html += `<div class="pc${hi ? ' hi' : ''}" style="color:${color}">${RANKS[c % 13]}<span class="s">${SUITS[(c / 13) | 0]}</span></div>`;
+    }
+    html += '</div>';
+  }
+  $('mDeck').innerHTML = html;
+  $('mPrev').disabled = r === 0n;
+  $('mNext').disabled = r === TOTAL - 1n;
+}
+
+// Clipboard needs a secure context; fall back to a prompt the user can copy from
+async function copy(text, what) {
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copied').textContent = '✅ ' + what + ' copied';
+  } catch {
+    prompt('Copy this:', text);
+  }
+}
+
+// Row under the mouse (BigInt), or null
+function rowAtY(clientY) {
+  if (!layout) return null;
+  const y = clientY - cv.getBoundingClientRect().top;
+  const i = Math.floor((y - layout.y0 + BOX_PAD + ROW_GAP / 2) / rowH);
+  return i >= 0 && i < layout.n ? layout.base + BigInt(i) : null;
+}
+
+// =====================================================================
+// Controls
+// =====================================================================
+speedEl.oninput = () => {
+  const v = +speedEl.value;
+  $('speedLabel').textContent = SPEED_NAMES[v];
+  $('speedLabel').title = SPEEDS[v] === Infinity ? 'as fast as your computer can go' : SPEEDS[v] + ' rows per frame';
+};
+const speedBy = d => {
+  speedEl.value = +speedEl.value + d; // a range input clamps to min/max itself
+  speedEl.oninput();
+};
+
+$('toggle').onclick = () => {
+  running = !running;
+  $('toggle').innerHTML =
+    (running ? '⏸<span class="lbl"> Pause</span>' : '▶<span class="lbl"> Play</span>') + ' <kbd>Space</kbd>';
+  lastRateT = performance.now();
+  lastRateCount = count;
+};
+$('first').onclick = goFirst;
+$('live').onclick = goLive;
+$('bBack').onclick = goLive;
+$('random').onclick = () => goTo(randomRow(), 'random');
+$('showLast').onclick = () => goTo(TOTAL - 1n, 'last');
+$('focusBtn').onclick = () => document.body.classList.toggle('focus');
+$('themeBtn').onclick = () => {
+  themeKey = THEME_KEYS[(THEME_KEYS.indexOf(themeKey) + 1) % THEME_KEYS.length];
+  applyTheme();
+};
+
+$('jumpForm').onsubmit = e => {
+  e.preventDefault();
+  const el = $('jump'),
+    n = parseRow(el.value);
+  if (n === null || n < 1n || n > TOTAL) {
+    el.classList.add('bad');
+    setTimeout(() => el.classList.remove('bad'), 700);
+    return;
+  }
+  el.blur();
+  goTo(n - 1n, 'jump');
+};
+
+$('mClose').onclick = closeModal;
+$('mPrev').onclick = () => stepModal(-1);
+$('mNext').onclick = () => stepModal(1);
+$('mCards').onclick = () => copy(Array.from(mCur, cardText).join(' '), 'Cards');
+$('mLink').onclick = () => copy(location.href.split('#')[0] + '#row=' + (modalRow + 1n), 'Link');
+$('modal').addEventListener('click', e => {
+  if (e.target === $('modal')) closeModal(); // click on the backdrop
+});
+
+cv.addEventListener('mousemove', e => {
+  cv.style.cursor = rowAtY(e.clientY) !== null ? 'pointer' : '';
+});
+cv.addEventListener('click', e => {
+  const r = rowAtY(e.clientY);
+  if (r !== null) openModal(r);
+});
+
+window.addEventListener('hashchange', () => {
+  const r = rowFromHash();
+  if (r !== null) goTo(r, 'link');
+});
+
+// ---- scrolling the card area ----
+wrap.addEventListener('scroll', () => {
+  if (explore) return;
+  // The card area changed height (facts panel, banner, focus mode) and the browser clamped
+  // scrollTop: that's not the user scrolling, so don't drop out of Live.
+  if (wrap.clientHeight !== H) return;
+  if (!drag && Math.abs(wrap.scrollTop - lastSetScroll) < 1) return; // our own sync, not the user
+  lastSetScroll = -1;
+  const range = drag ? drag.range : scrollRange();
+  const maxPos = drag ? drag.maxPos : maxViewPos();
+  viewPos = range ? (wrap.scrollTop / range) * maxPos : 0;
+  follow = wrap.scrollTop >= range - 2;
+  dirty = true;
+});
+wrap.addEventListener('mousedown', () => {
+  if (!explore) drag = { range: scrollRange(), maxPos: maxViewPos() };
+});
+window.addEventListener('mouseup', () => {
+  if (!drag) return;
+  drag = null;
+  dirty = true;
+});
+// Wheel/trackpad always moves by rows, even when the scrollbar is scaled to billions of rows
+wrap.addEventListener(
+  'wheel',
+  e => {
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * rowH : e.deltaMode === 2 ? e.deltaY * H : e.deltaY;
+    if (explore) {
+      explore.frac += dy / rowH;
+      const whole = Math.floor(explore.frac);
+      explore.frac -= whole;
+      let top = explore.top + BigInt(whole);
+      const maxTop = exploreMaxTop();
+      if (top < 0n) {
+        top = 0n;
+        explore.frac = 0;
+      }
+      if (top >= maxTop) {
+        top = maxTop;
+        explore.frac = 0;
+      }
+      explore.top = top;
+    } else {
+      viewPos = Math.max(0, Math.min((follow ? maxViewPos() : viewPos) + dy / rowH, maxViewPos()));
+      follow = viewPos >= maxViewPos();
+    }
+    dirty = true;
+  },
+  { passive: false },
+);
+
+// ---- keyboard ----
+// Buttons and the facts toggle never take focus, and the slider gives it back once released,
+// so keyboard shortcuts always reach the page instead of whatever was clicked last.
+document.addEventListener(
+  'mousedown',
+  e => {
+    if (e.target.closest('button, summary')) e.preventDefault();
+  },
+  true,
+);
+speedEl.addEventListener('change', () => speedEl.blur());
+speedEl.addEventListener('pointerup', () => speedEl.blur());
+
+const KEYS = {
+  Home: goFirst,
+  End: goLive,
+  Escape: goLive,
+  ' ': () => $('toggle').click(),
+  '/': () => {
+    $('jump').focus();
+    $('jump').select();
+  },
+  r: () => $('random').click(),
+  f: () => $('focusBtn').click(),
+  t: () => $('themeBtn').click(),
+  ArrowLeft: () => speedBy(-1),
+  ArrowRight: () => speedBy(1),
+  '-': () => speedBy(-1),
+  '+': () => speedBy(1),
+  '=': () => speedBy(1),
+};
+const MODAL_KEYS = {
+  Escape: closeModal,
+  ArrowLeft: () => stepModal(-1),
+  ArrowUp: () => stepModal(-1),
+  ArrowRight: () => stepModal(1),
+  ArrowDown: () => stepModal(1),
+};
+const REPEATABLE = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '-', '+', '=']);
+
+// Captured on the document before any element sees it, so shortcuts work whatever has focus.
+// Only the jump box keeps normal typing.
+document.addEventListener(
+  'keydown',
+  e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target === $('jump')) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.target.blur();
+      }
+      return;
+    }
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const act = (modalRow !== null && MODAL_KEYS[k]) || KEYS[k];
+    if (!act) return;
+    e.preventDefault(); // no page scroll, no details toggle, no slider double-step
+    e.stopPropagation();
+    if (e.repeat && !REPEATABLE.has(k)) return;
+    act();
+  },
+  true,
+);
+
+// The banner, focus mode and the facts panel all change the card area's height
+new ResizeObserver(() => resize()).observe(wrap);
+window.addEventListener('resize', resize);
+
+// =====================================================================
+// Stats header
+// =====================================================================
+// When the live run will reach the marked row, for the banner
+function markEta() {
+  const left = Number(mark) + 1 - count;
+  if (left <= 0) return '✅ The live run has already shown it';
+  if (!running) return '⏸ paused';
+  if (!(rate > 0)) return '';
+  const sec = left / rate,
+    universes = sec / YEAR / UNIVERSE_YEARS;
+  return (
+    `⏳ This page reaches it in <b>${fmtTime(sec)}</b>` +
+    (universes > 1 ? ` (${named(universes)} × the age of the universe)` : '')
+  );
+}
+
+function updateBar() {
+  $('count').textContent = count.toLocaleString();
+  const isLive = follow && !explore;
+  $('live').classList.toggle('on', isLive);
+  $('live').innerHTML = (isLive ? '● Live' : '⏭ Live') + ' <kbd>End</kbd>';
+  const pct = (count / TOTAL_NUM) * 100;
+  $('linFill').style.width = pct + '%';
+
+  // Slower-changing figures: refresh a few times per second so they stay readable
+  const now = performance.now();
+  if (now - lastStatsT < 250) return;
+  lastStatsT = now;
+  $('mini').textContent = `🔀 ${count.toLocaleString()}  ·  ⚡ ${named(rate)}/s`;
+  $('countName').textContent = count >= 1e6 ? '≈ ' + named(count) : '\u00a0';
+  $('rate').textContent = named(rate);
+  $('pct').innerHTML = fmtPct(pct);
+
+  if (mark !== null) $('bEta').innerHTML = markEta();
+
+  if (done) {
+    $('eta').textContent = 'finished (somehow)';
+    return;
+  }
+  if (!running) {
+    $('eta').textContent = 'paused';
+    $('etaSci').innerHTML = '&nbsp;';
+    return;
+  }
+  if (!(rate > 0)) return;
+  const secLeft = (TOTAL_NUM - count) / rate,
+    yearsLeft = secLeft / YEAR;
+  $('eta').textContent = fmtTime(secLeft);
+  $('etaSci').textContent = yearsLeft >= 1e6 ? `= ${sci(yearsLeft)} years` : '\u00a0';
+  $('universes').textContent = named(yearsLeft / UNIVERSE_YEARS);
+  const barPx = $('linFill').parentElement.clientWidth || 1000;
+  $('pixel').textContent = fmtTime(Math.max(0, TOTAL_NUM / barPx - count) / rate);
+  $('sun').innerHTML = fmtPct(((count + rate * SUN_YEARS * YEAR) / TOTAL_NUM) * 100);
+  const compSec = (TOTAL_NUM - count) / (rate * COMPUTERS);
+  $('f-comp').textContent = fmtTime(compSec);
+  $('f-comp-u').textContent = named(compSec / YEAR / UNIVERSE_YEARS);
+}
+
+// =====================================================================
+// Fixed text and fun facts
+// =====================================================================
+function fillFacts() {
+  $('full').textContent = TOTAL.toLocaleString('en-US');
+  $('totalName').textContent = named(TOTAL_NUM);
+  $('f-earth').textContent = named(TOTAL_NUM / 1.33e50); // atoms in the Earth
+  const humanShuffles = 8e9 * UNIVERSE_SEC;
+  $('f-hum-n').textContent = sci(humanShuffles);
+  $('f-hum-p').innerHTML = fmtPct((humanShuffles / TOTAL_NUM) * 100);
+  $('f-sec').textContent = named(UNIVERSE_SEC);
+  $('f-sec-u').textContent = named(TOTAL_NUM / UNIVERSE_SEC);
+  // Equator walk: 40,075 km in 1 m steps, one step per billion years; the Pacific ≈ 7.1 × 10²⁰ L
+  // in 0.05 mL drops; 0.1 mm sheets stacked 149.6 million km to the Sun
+  const secPerDrop = 40075000 * 1e9 * YEAR,
+    drops = 7.1e20 / 5e-5,
+    sheets = 1.496e14 / 0.1;
+  $('f-walk').textContent = Math.round(TOTAL_NUM / (secPerDrop * drops * sheets)).toLocaleString();
+}
+
+// =====================================================================
+// Main loop
+// =====================================================================
+function tick() {
+  if (running && !done) {
+    const t0 = performance.now();
+    const n = SPEEDS[+speedEl.value];
+    for (let i = 0; i < n; i++) {
+      count++;
+      if (step() < 0) {
+        done = true;
+        break;
+      }
+      // check the clock only occasionally; performance.now() is not free
+      if ((i & 1023) === 1023 && performance.now() - t0 > FRAME_BUDGET_MS) break;
+    }
+    if (!explore) dirty = true;
+
+    const now = performance.now();
+    if (now - lastRateT >= 500) {
+      const inst = (count - lastRateCount) / ((now - lastRateT) / 1000);
+      rate = rate ? rate * 0.6 + inst * 0.4 : inst;
+      lastRateT = now;
+      lastRateCount = count;
+    }
+  }
+  if (dirty) draw();
+  updateBar();
+  requestAnimationFrame(tick);
+}
+
+speedEl.oninput();
+fillFacts();
+applyTheme();
+resize();
+const startRow = rowFromHash();
+if (startRow !== null) goTo(startRow, 'link');
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
